@@ -1,0 +1,6 @@
+# Les fichiers sensibles demandent la relecture de leur propriétaire.
+/.github/ @hhachim
+/infra/   @hhachim
+
+# Tout le reste : pas de propriétaire désigné.
+*
