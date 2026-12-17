@@ -1,6 +1,7 @@
+# La dernière ligne qui correspond l'emporte : le cas général d'abord.
+# Tout le reste : pas de propriétaire désigné.
+*
+
 # Les fichiers sensibles demandent la relecture de leur propriétaire.
 /.github/ @hhachim
 /infra/   @hhachim
-
-# Tout le reste : pas de propriétaire désigné.
-*
