@@ -1,8 +1,9 @@
 {
-  "version": 1,
-  "hooks": {
-    "preToolUse": [
-      { "type": "command", "bash": "./scripts/politique.sh", "timeoutSec": 10 }
-    ]
-  }
+  "hook": "preToolUse",
+  "tools": ["shell(bash)"],
+  "rules": [
+    { "match": "sudo", "permissionDecision": "deny" },
+    { "match": "rm -rf /", "permissionDecision": "deny" },
+    { "match": "curl .*\\|\\s*bash", "permissionDecision": "deny" }
+  ]
 }
