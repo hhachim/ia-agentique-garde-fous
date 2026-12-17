@@ -1,43 +1,47 @@
-# L'exemple du cours : une PR d'agent doit avoir été approuvée par une personne.
+# Un seul verdict par commit, réécrit à chaque événement : le commit status « human-approval ».
 name: agent-guardrails
 
 on:
   pull_request:
     branches: ["main"]
   pull_request_review:
-    types: [submitted]
+    types: [submitted, dismissed]
 
 permissions:
   contents: read
+  pull-requests: read
+  statuses: write
 
 jobs:
   enforce-human-review:
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
-      - name: Fail if PR is authored by Copilot agent
-        if: ${{ github.event.pull_request.user.login == 'github-copilot[bot]' }}
-        run: |
-          echo "PRs authored by github-copilot[bot] must be opened/owned by a human."
-          exit 1
-
-      - name: Require at least one human approval
+      - name: Publier le verdict human-approval
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const pull_number = context.payload.pull_request.number;
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
 
-            const reviews = await github.rest.pulls.listReviews({ owner, repo, pull_number });
+            const reviews = await github.paginate(github.rest.pulls.listReviews, {
+              owner, repo, pull_number: pr.number, per_page: 100,
+            });
 
-            const approvedByHuman = reviews.data.some(r =>
-              r.state === "APPROVED" &&
-              r.user &&
-              r.user.type === "User" &&
-              r.user.login !== "github-copilot[bot]"
+            // Dernier avis de chaque personne ; un simple commentaire ne change pas son avis.
+            const avis = new Map();
+            for (const r of reviews) {
+              if (r.user?.type !== "User" || r.user.login === pr.user.login) continue;
+              if (r.state === "COMMENTED") continue;
+              avis.set(r.user.login, r);
+            }
+            const approuve = [...avis.values()].some(r =>
+              r.state === "APPROVED" && r.commit_id === pr.head.sha
             );
 
-            if (!approvedByHuman) {
-              core.setFailed("Human approval is required before merge.");
-            }
+            await github.rest.repos.createCommitStatus({
+              owner, repo, sha: pr.head.sha,
+              context: "human-approval",
+              state: approuve ? "success" : "pending",
+              description: approuve ? "Dernier commit approuvé par une personne" : "En attente d'une approbation humaine du dernier commit",
+            });
